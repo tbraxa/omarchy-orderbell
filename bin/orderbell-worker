@@ -989,9 +989,74 @@ def run_bounded(
     return CommandResult(returncode, bytes(buffers["stdout"]), bytes(buffers["stderr"]))
 
 
+def _extract_structured_cli_error_text(payload: bytes) -> str:
+    """Extract bounded diagnostic strings from Shopify CLI 5.x JSON error output."""
+    if not payload or len(payload) > MAX_CLI_STDERR:
+        return ""
+    try:
+        parsed = json.loads(payload.decode("utf-8", "replace"))
+    except (ValueError, RecursionError):
+        return ""
+    if not isinstance(parsed, dict):
+        return ""
+    error_obj = parsed.get("error")
+    if not isinstance(error_obj, dict):
+        return ""
+    parts: list[str] = []
+    for field in ("code", "message", "tryMessage"):
+        value = error_obj.get(field)
+        if isinstance(value, str) and value:
+            parts.append(value)
+    details = error_obj.get("details")
+    if isinstance(details, dict):
+        errors = details.get("errors")
+        if isinstance(errors, list):
+            for item in errors[:20]:
+                if not isinstance(item, dict):
+                    continue
+                message = item.get("message")
+                if isinstance(message, str) and message:
+                    parts.append(message)
+                extensions = item.get("extensions")
+                if isinstance(extensions, dict):
+                    code = extensions.get("code")
+                    if isinstance(code, str) and code:
+                        parts.append(code)
+    return "\n".join(parts)
+
+
+def _extract_cli_stderr_diagnostic(payload: bytes) -> str:
+    """Ignore Shopify CLI 5.x progress JSON lines whose UUIDs/timestamps contain digits."""
+    if not payload:
+        return ""
+    parts: list[str] = []
+    for line in payload.decode("utf-8", "replace").splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("{") and stripped.endswith("}"):
+            try:
+                event = json.loads(stripped)
+            except (ValueError, RecursionError):
+                parts.append(stripped)
+                continue
+            if isinstance(event, dict) and event.get("type") == "progress":
+                continue
+            if isinstance(event, dict) and event.get("type") == "diagnostic":
+                for field in ("code", "message"):
+                    value = event.get(field)
+                    if isinstance(value, str) and value:
+                        parts.append(value)
+                continue
+        parts.append(stripped)
+    return "\n".join(parts)
+
+
 def classify_cli_failure(result: CommandResult) -> WorkerError:
-    diagnostic = result.stderr.decode("utf-8", "replace").lower()
-    if "mise" in diagnostic and "no version is set for shim: shopify" in diagnostic:
+    stderr_diagnostic = _extract_cli_stderr_diagnostic(result.stderr).lower()
+    stdout_diagnostic = _extract_structured_cli_error_text(result.stdout).lower()
+    diagnostic = "\n".join(part for part in (stderr_diagnostic, stdout_diagnostic) if part)
+    if "mise" in stderr_diagnostic and "no version is set for shim: shopify" in stderr_diagnostic:
         return WorkerError(
             "dependency_missing",
             "Shopify CLI is unavailable for the active Node runtime. "
@@ -1008,16 +1073,18 @@ def classify_cli_failure(result: CommandResult) -> WorkerError:
         "access denied",
         "invalid session",
         "missing scope",
-        "401",
-        "403",
     )
-    if any(term in diagnostic for term in authentication_terms):
+    if any(term in diagnostic for term in authentication_terms) or re.search(
+        r"(?:^|\D)(?:401|403)(?:\D|$)", diagnostic
+    ):
         return WorkerError(
             "authentication_required",
             "Shopify authentication is missing, expired, or lacks read_orders.",
             retryable=False,
         )
-    if any(term in diagnostic for term in ("throttl", "too many requests", "429")):
+    if any(term in diagnostic for term in ("throttl", "too many requests")) or re.search(
+        r"(?:^|\D)429(?:\D|$)", diagnostic
+    ):
         return WorkerError("throttled", "Shopify temporarily throttled OrderBell.", retryable=True)
     if any(
         term in diagnostic

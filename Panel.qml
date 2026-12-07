@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 
@@ -32,16 +33,16 @@ Panel {
     || testNotificationButton.activeFocus || saveButton.activeFocus
     || cancelButton.activeFocus
 
-  readonly property color foreground: Color.popups.text
-  readonly property color urgent: Color.urgent
-  readonly property color accent: Color.accent
-  // Some stock themes deliberately make Color.muted very faint. Blend it
+  readonly property color foreground: Commons.Color.popups.text
+  readonly property color urgent: Commons.Color.urgent
+  readonly property color accent: Commons.Color.accent
+  // Some stock themes deliberately make Commons.Color.muted very faint. Blend it
   // toward the popup foreground so essential secondary copy remains readable
   // across the stock palette without abandoning Omarchy's semantic colors.
   readonly property color dim: Qt.rgba(
-    Color.muted.r * 0.20 + foreground.r * 0.80,
-    Color.muted.g * 0.20 + foreground.g * 0.80,
-    Color.muted.b * 0.20 + foreground.b * 0.80,
+    Commons.Color.muted.r * 0.20 + foreground.r * 0.80,
+    Commons.Color.muted.g * 0.20 + foreground.g * 0.80,
+    Commons.Color.muted.b * 0.20 + foreground.b * 0.80,
     1.0)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
 

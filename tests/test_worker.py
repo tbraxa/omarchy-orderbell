@@ -1191,6 +1191,79 @@ class WorkerIntegrationTests(unittest.TestCase):
                 self.assertNotIn("shpat_", serialized)
                 self.assertNotIn(diagnostic, serialized)
 
+    def test_shopify_cli_v5_structured_json_errors_ignore_progress_uuid_digits(self) -> None:
+        progress_stderr = (
+            '{"type":"progress","timestamp":"2026-12-07T19:35:59Z","status":"started",'
+            '"operation":"1e54e9f9-f429-49f6-b503-a601da788111","message":"Loading stored store auth"}\n'
+            '{"type":"progress","timestamp":"2026-12-07T19:35:59Z","status":"failed",'
+            '"operation":"1e54e9f9-f429-49f6-b503-a601da788111","message":"Loading stored store auth"}\n'
+        )
+        cases = [
+            (
+                {
+                    "error": {
+                        "type": "abort",
+                        "message": "No stored app authentication found for store. shpat_V5_AUTH_SECRET",
+                    }
+                },
+                "authentication_required",
+                False,
+            ),
+            (
+                {
+                    "error": {
+                        "type": "abort",
+                        "message": "Too many requests shpat_V5_RATE_SECRET",
+                    }
+                },
+                "throttled",
+                True,
+            ),
+            (
+                {
+                    "error": {
+                        "type": "abort",
+                        "message": "HTTP 503 service unavailable shpat_V5_SERVER_SECRET",
+                    }
+                },
+                "shopify_unavailable",
+                True,
+            ),
+            (
+                {
+                    "error": {
+                        "type": "abort",
+                        "message": "fetch failed ENOTFOUND shpat_V5_OFFLINE_SECRET",
+                    }
+                },
+                "offline",
+                True,
+            ),
+            (
+                {
+                    "error": {
+                        "type": "abort",
+                        "message": "Unexpected CLI error shpat_V5_GENERIC_SECRET",
+                    }
+                },
+                "shopify_cli",
+                True,
+            ),
+        ]
+        for index, (stdout_payload, code, retryable) in enumerate(cases):
+            with self.subTest(code=code):
+                store = f"v5-failure-{index}.myshopify.com"
+                self.set_execute(
+                    None,
+                    default={"stdout": stdout_payload, "stderr": progress_stderr, "exitCode": 1},
+                )
+                _, result = self.run_worker("poll", "--store", store)
+                serialized = json.dumps(result)
+                self.assertEqual(result["error"]["code"], code)
+                self.assertEqual(result["error"]["retryable"], retryable)
+                self.assertNotIn("shpat_", serialized)
+                self.assertNotIn("1e54e9f9", serialized)
+
     def test_missing_mise_shopify_preserves_checkpoint_and_recovers_without_replay(self) -> None:
         self.baseline()
         before = self.state_json()["watermarkCreatedAt"]

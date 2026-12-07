@@ -4,6 +4,19 @@ All notable changes to OrderBell are documented here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-07
+
+### Fixed
+
+- Qualify Omarchy theme color lookups as `Commons.Color.*` via `import qs.Commons as Commons` in `BarWidget.qml` and `Panel.qml` for Qt 6.12 / Omarchy 4.5+ compatibility, resolving the marketplace `qt612-unqualified-color` compatibility check.
+- Adjust `BarWidget.qml` unread badge margins using `root.vertical` for vertical bar layouts.
+- Classify Shopify CLI 5.x structured JSON error responses written to `stdout` while ignoring NDJSON `progress` events on `stderr`, preventing random operation UUID digits (such as `429` or `5xx`) from misclassifying authentication or CLI failures, and use non-digit boundary matching for numeric HTTP status codes.
+- Update tested Shopify CLI setup documentation to `5.2.1` while retaining Shopify CLI `>=4.0` compatibility.
+
+### Tests
+
+- Added regression coverage for Shopify CLI 5.x structured JSON errors combined with `stderr` progress events containing HTTP-like digits in UUIDs, verifying accurate error codes, retryability, and secret/UUID redaction.
+
 ## [0.1.4] - 2026-09-20
 
 ### Fixed

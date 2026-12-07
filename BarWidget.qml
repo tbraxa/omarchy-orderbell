@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 
@@ -93,7 +94,7 @@ BarWidget {
     text: "\uf290"
     useActiveColor: true
     active: Model.barNeedsAttention(root.service)
-    activeColor: root.service && root.service.errorCount > 0 ? Color.urgent : Color.accent
+    activeColor: root.service && root.service.errorCount > 0 ? Commons.Color.urgent : Commons.Color.accent
     dimmed: !root.service
     tooltipText: Model.barTooltip(root.service)
     Accessible.role: Accessible.Button
@@ -112,21 +113,21 @@ BarWidget {
     visible: root.service && root.service.unreadCount > 0
     anchors.top: parent.top
     anchors.right: parent.right
-    anchors.topMargin: Style.space(3)
-    anchors.rightMargin: Style.space(1)
+    anchors.topMargin: root.vertical ? Style.space(1) : Style.space(3)
+    anchors.rightMargin: root.vertical ? Style.space(2) : Style.space(1)
     implicitWidth: Math.max(Style.space(12), badgeText.implicitWidth + Style.space(4))
     implicitHeight: Style.space(12)
     radius: height / 2
-    color: Style.selectedFillFor(root.bar ? root.bar.barForeground : Color.foreground, Color.accent)
+    color: Style.selectedFillFor(root.bar ? root.bar.barForeground : Commons.Color.foreground, Commons.Color.accent)
     borderSpec: Border.controlSpec("selected",
-      root.bar ? root.bar.barForeground : Color.foreground, Color.accent)
+      root.bar ? root.bar.barForeground : Commons.Color.foreground, Commons.Color.accent)
 
     Text {
       id: badgeText
       anchors.centerIn: parent
       textFormat: Text.PlainText
       text: !root.service ? "" : (root.service.unreadCount > 9 ? "9+" : String(root.service.unreadCount))
-      color: Style.selectedStateColor(root.bar ? root.bar.barForeground : Color.foreground, Color.accent)
+      color: Style.selectedStateColor(root.bar ? root.bar.barForeground : Commons.Color.foreground, Commons.Color.accent)
       font.family: root.bar ? root.bar.fontFamily : Style.font.family
       font.pixelSize: Style.font.caption
       font.bold: true
